@@ -32,7 +32,6 @@ def _load_bridge():
     return module
 
 
-_bridge = _load_bridge()
 router = APIRouter()
 
 
@@ -88,13 +87,14 @@ def _all_live_profiles() -> list[tuple[str, Path]]:
 
 @contextmanager
 def _translate_errors():
+    bridge = _load_bridge()
     try:
-        yield
-    except _bridge.DeviceUnauthorized as exc:
+        yield bridge
+    except bridge.DeviceUnauthorized as exc:
         raise HTTPException(403, str(exc)) from None
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from None
-    except _bridge.BridgeError as exc:
+    except bridge.BridgeError as exc:
         raise HTTPException(409, str(exc)) from None
     except sqlite3.OperationalError as exc:
         if "locked" in str(exc) or "busy" in str(exc):
@@ -124,15 +124,16 @@ class SubmitResultBody(BaseModel):
 
 @router.get("/setup")
 async def get_setup(profile: str | None = Query(default=None)) -> dict[str, Any]:
+    bridge = _load_bridge()
     live = await asyncio.to_thread(_all_live_profiles)
     target_home = await asyncio.to_thread(_profile_home, profile)
-    devices = await asyncio.to_thread(lambda: _bridge.open_store(target_home).list_devices())
+    devices = await asyncio.to_thread(lambda: bridge.open_store(target_home).list_devices())
     return {
         "ok": True,
-        "plugin": _bridge.PLUGIN_NAME,
-        "version": _bridge.PLUGIN_VERSION,
-        "protocol": _bridge.PROTOCOL_VERSION,
-        "valid_grants": sorted(_bridge.VALID_GRANTS),
+        "plugin": bridge.PLUGIN_NAME,
+        "version": bridge.PLUGIN_VERSION,
+        "protocol": bridge.PROTOCOL_VERSION,
+        "valid_grants": sorted(bridge.VALID_GRANTS),
         "profiles": [name for name, _ in live],
         "devices": devices,
     }
@@ -144,7 +145,7 @@ async def put_device(
     body: DeviceRegisterBody,
     profile: str | None = Query(default=None),
 ) -> dict[str, Any]:
-    with _translate_errors():
+    with _translate_errors() as bridge:
         if body.all_profiles and not profile:
             targets = await asyncio.to_thread(_all_live_profiles)
         else:
@@ -155,7 +156,7 @@ async def put_device(
         last_record: dict[str, Any] = {}
         for prof_name, prof_home in targets:
             last_record = await asyncio.to_thread(
-                lambda h=prof_home: _bridge.open_store(h).register_device(
+                lambda h=prof_home: bridge.open_store(h).register_device(
                     device_id=device_id,
                     device_name=body.device_name,
                     token=body.token,
@@ -176,7 +177,7 @@ async def delete_device(
     device_id: str,
     profile: str | None = Query(default=None),
 ) -> dict[str, Any]:
-    with _translate_errors():
+    with _translate_errors() as bridge:
         targets = (
             [(profile, await asyncio.to_thread(_profile_home, profile))]
             if profile
@@ -185,7 +186,7 @@ async def delete_device(
         removed_from: list[str] = []
         for prof_name, prof_home in targets:
             removed = await asyncio.to_thread(
-                lambda h=prof_home: _bridge.open_store(h).unregister_device(device_id)
+                lambda h=prof_home: bridge.open_store(h).unregister_device(device_id)
             )
             if removed:
                 removed_from.append(prof_name)
@@ -200,7 +201,7 @@ async def post_claim_pending(
     x_hermes_operator_device_token: str = Header(default=""),
 ) -> dict[str, Any]:
     deadline = time.monotonic() + (body.wait_ms / 1000.0)
-    with _translate_errors():
+    with _translate_errors() as bridge:
         targets = (
             [(profile, await asyncio.to_thread(_profile_home, profile))]
             if profile
@@ -219,7 +220,7 @@ async def post_claim_pending(
                     continue
                 try:
                     items = await asyncio.to_thread(
-                        lambda h=prof_home, rem=remaining: _bridge.open_store(h).claim_pending(
+                        lambda h=prof_home, rem=remaining: bridge.open_store(h).claim_pending(
                             device_id=device_id,
                             token=x_hermes_operator_device_token,
                             limit=rem,
@@ -230,7 +231,7 @@ async def post_claim_pending(
                         item["profile"] = prof_name
                         all_claimed.append(item)
                     remaining = body.limit - len(all_claimed)
-                except _bridge.DeviceUnauthorized as exc:
+                except bridge.DeviceUnauthorized as exc:
                     last_unauth = exc
                     continue
 
@@ -250,7 +251,7 @@ async def post_submit_result(
     x_hermes_operator_device_token: str = Header(default=""),
 ) -> dict[str, Any]:
     target_profile = body.profile or profile
-    with _translate_errors():
+    with _translate_errors() as bridge:
         all_homes = await asyncio.to_thread(_all_live_profiles)
         if target_profile:
             primary = (target_profile, await asyncio.to_thread(_profile_home, target_profile))
@@ -262,7 +263,7 @@ async def post_submit_result(
         for prof_name, prof_home in homes:
             try:
                 res = await asyncio.to_thread(
-                    lambda h=prof_home: _bridge.open_store(h).submit_result(
+                    lambda h=prof_home: bridge.open_store(h).submit_result(
                         device_id=device_id,
                         token=x_hermes_operator_device_token,
                         request_id=request_id,
@@ -272,9 +273,9 @@ async def post_submit_result(
                     )
                 )
                 return {"ok": True, "profile": prof_name, **res}
-            except _bridge.DeviceUnauthorized:
+            except bridge.DeviceUnauthorized:
                 raise
-            except _bridge.BridgeError as exc:
+            except bridge.BridgeError as exc:
                 last_err = exc
                 continue
         if last_err is not None:
