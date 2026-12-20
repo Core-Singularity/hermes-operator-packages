@@ -1,0 +1,9 @@
+{
+  "name": "hermes-operator-bridge",
+  "label": "Hermes Operator Phone Bridge",
+  "description": "Paired Android Phone Assistant & Launcher capabilities for Hermes Operator",
+  "version": "1.2.0",
+  "icon": "Smartphone",
+  "tab": {"hidden": true},
+  "api": "plugin_api.py"
+}

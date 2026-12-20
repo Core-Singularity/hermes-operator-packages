@@ -1,0 +1,23 @@
+name: hermes-operator-bridge
+label: Hermes Operator Phone Bridge
+version: "1.2.0"
+manifest_version: 2
+requires_hermes: ">=0.22.2"
+provides_tools:
+  - operator_devices
+  - operator_device_status
+  - operator_contacts_search
+  - operator_calendar_events
+  - operator_calendar_create
+  - operator_notifications_list
+  - operator_alarm_create
+  - operator_timer_start
+  - operator_draft_sms
+  - operator_phone_action
+  - operator_hardware_control
+  - operator_media_control
+  - operator_navigate_or_open
+  - operator_clipboard_or_share
+  - operator_speak_aloud
+description: "Optional paired Android Phone Assistant & Launcher bridge for Hermes Operator: hardware controls (flashlight, volume, ringer, connectivity panels), media playback & search, turn-by-turn navigation & URLs, clipboard & share sheet, TTS spoken replies, live battery/alarm telemetry, contacts lookup, calendar, notifications, alarms/timers, SMS drafts, T9 dialer, and app launching."
+author: Hermes Operator
