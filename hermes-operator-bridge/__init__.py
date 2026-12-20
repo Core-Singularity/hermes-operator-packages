@@ -50,7 +50,6 @@ async def _dispatch_and_wait(
         if state["status"] == "succeeded":
             return {
                 "status": "ok",
-                "device_name": queued["device_name"],
                 **state.get("result", {}),
             }
         if state["status"] in ("failed", "cancelled"):
@@ -64,7 +63,7 @@ async def _dispatch_and_wait(
         "status": "pending_timeout",
         "request_id": req_id,
         "message": (
-            f"Paired phone '{queued['device_name']}' did not respond within {int(wait_seconds)}s. "
+            f"Your phone did not respond within {int(wait_seconds)}s. "
             "Make sure Hermes Operator is open or connected to this gateway."
         ),
     }
@@ -92,7 +91,7 @@ def register(ctx: Any) -> None:
 
         full_desc = (
             description
-            + " Write out the relevant result clearly in your reply because raw tool JSON is hidden from the user."
+            + " Write out the relevant result clearly and concisely in your reply (raw tool JSON is hidden from the user), and never mention the phone's hardware model ID."
         )
         ctx.register_tool(
             name=name,
